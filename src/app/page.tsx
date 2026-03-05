@@ -26,10 +26,11 @@ function Counter({ target, suffix = '' }: { target: number; suffix?: string }) {
 }
 
 // ── Demo Request Modal ─────────────────────────────────────────────────────────
-function DemoModal({ onClose, spotsLeft }: { onClose: () => void; spotsLeft: number }) {
+function DemoModal({ onClose, spotsLeft, onSpotsClaimed }: { onClose: () => void; spotsLeft: number; onSpotsClaimed: (newSpotsLeft: number) => void }) {
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [currentSpotsLeft, setCurrentSpotsLeft] = useState(spotsLeft);
   const [result, setResult] = useState<{ success: boolean; message: string; is_founder?: boolean; spots_left?: number } | null>(null);
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -44,7 +45,10 @@ function DemoModal({ onClose, spotsLeft }: { onClose: () => void; spotsLeft: num
       });
       const data = await res.json();
       if (res.ok) {
-        setResult({ success: true, message: data.message, is_founder: data.is_founder, spots_left: data.spots_left });
+        const newSpotsLeft = data.spots_left ?? 0;
+        setCurrentSpotsLeft(newSpotsLeft);
+        onSpotsClaimed(newSpotsLeft);
+        setResult({ success: true, message: data.message, is_founder: data.is_founder, spots_left: newSpotsLeft });
       } else {
         setResult({ success: false, message: data.error || 'Something went wrong. Please try again.' });
       }
@@ -83,10 +87,10 @@ function DemoModal({ onClose, spotsLeft }: { onClose: () => void; spotsLeft: num
             <div className="flex items-center gap-3">
               <div className="flex gap-1">
                 {Array.from({ length: 10 }).map((_, i) => (
-                  <div key={i} className={`w-3 h-3 rounded-full ${i < (10 - spotsLeft) ? 'bg-warning' : 'bg-warning/20'}`} />
+                  <div key={i} className={`w-3 h-3 rounded-full transition-colors duration-300 ${i < (10 - currentSpotsLeft) ? 'bg-warning' : 'bg-warning/20'}`} />
                 ))}
               </div>
-              <span className="font-black text-warning text-sm">{spotsLeft}/10 left</span>
+              <span className="font-black text-warning text-sm">{currentSpotsLeft}/10 left</span>
             </div>
           </div>
         </div>
@@ -318,7 +322,13 @@ export default function LandingPage() {
   return (
     <div className="min-h-screen bg-white font-sans overflow-x-hidden">
 
-      {demoOpen && <DemoModal onClose={() => setDemoOpen(false)} spotsLeft={spotsLeft} />}
+      {demoOpen && (
+        <DemoModal
+          onClose={() => setDemoOpen(false)}
+          spotsLeft={spotsLeft}
+          onSpotsClaimed={(n) => setStats(s => ({ ...s, demo_requests: 10 - n }))}
+        />
+      )}
 
       {/* ── Sticky Header ── */}
       <header className={`fixed top-0 left-0 right-0 z-50 transition-all duration-300 ${scrolled ? 'bg-white border-b-2 border-gray-200 shadow-sm' : 'bg-transparent'}`}>
